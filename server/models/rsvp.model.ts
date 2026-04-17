@@ -15,7 +15,7 @@ const RSVPSchema = new Schema<IRSVP>(
     eventId: { type: Schema.Types.ObjectId, ref: "Event", required: true },
     status: {
       type: String,
-      enum: ["GOING", "INTERESTED"],
+      enum: ["GOING", "INTERESTED", "NOT_GOING"],
       required: true,
     },
   },

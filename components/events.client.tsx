@@ -22,8 +22,12 @@ export default function EventsClient({ events }: EventsClientProps) {
         return event.status === activeFilter.toUpperCase()
     })
 
-    console.log("events prop:", events)
-    console.log("isArray:", Array.isArray(events))
+    // Debug: Log the first event to see its structure
+    if (safeEvents.length > 0) {
+        console.log("First event structure:", safeEvents[0])
+        console.log("First event ID:", safeEvents[0].id)
+        console.log("First event _id:", safeEvents[0]._id)
+    }
 
 
     return (
@@ -88,7 +92,7 @@ export default function EventsClient({ events }: EventsClientProps) {
                     {filteredEvents.length > 0 ? (
                         filteredEvents.map((event, i) => (
                             <div
-                                key={event.id}
+                                key={event.id || event._id || i}
                                 className="animate-slide-up"
                                 style={{ animationDelay: `${i * 100}ms`, opacity: 0 }}
                             >

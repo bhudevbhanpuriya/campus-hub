@@ -1,8 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { cn } from "@/lib/utils"
-import type { Comment } from "@/lib/mock-data"
+import type { Comment } from "@/lib/types"
 
 function VoteButton({
   direction,
@@ -40,14 +40,21 @@ function VoteButton({
 function CommentItem({
   comment,
   depth = 0,
+  entityType,
+  entityId,
+  onCommentsChanged,
 }: {
   comment: Comment
   depth?: number
+  entityType: "events" | "clubs"
+  entityId: string
+  onCommentsChanged?: () => Promise<Comment[]>
 }) {
   const [votes, setVotes] = useState(comment.votes)
   const [userVote, setUserVote] = useState(comment.userVote)
   const [showReply, setShowReply] = useState(false)
   const [replyText, setReplyText] = useState("")
+  const [isReplying, setIsReplying] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
 
   const timeAgo = getTimeAgo(comment.createdAt)
@@ -61,6 +68,42 @@ function CommentItem({
       setVotes(
         comment.votes + (direction === "up" ? 1 : -1) - (userVote === "up" ? 1 : userVote === "down" ? -1 : 0)
       )
+    }
+  }
+
+  const handleReplySubmit = async () => {
+    const trimmed = replyText.trim()
+    if (!trimmed) return
+
+    const userId = typeof window !== "undefined" ? localStorage.getItem("userId") : null
+    if (!userId) {
+      window.location.href = "/auth/login"
+      return
+    }
+
+    setIsReplying(true)
+    try {
+      const res = await fetch(`/api/${entityType}/${entityId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId,
+          content: trimmed,
+          parentCommentId: comment.id,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Failed to post reply")
+
+      setReplyText("")
+      setShowReply(false)
+      if (onCommentsChanged) {
+        await onCommentsChanged()
+      }
+    } catch (error) {
+      console.error("Post reply failed:", error)
+    } finally {
+      setIsReplying(false)
     }
   }
 
@@ -135,9 +178,11 @@ function CommentItem({
                     />
                     <button
                       type="button"
+                      onClick={handleReplySubmit}
+                      disabled={isReplying || !replyText.trim()}
                       className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                     >
-                      Post
+                      {isReplying ? "Posting..." : "Post"}
                     </button>
                   </div>
                 )}
@@ -157,21 +202,83 @@ function CommentItem({
       </div>
       {!collapsed &&
         comment.replies.map((reply) => (
-          <CommentItem key={reply.id} comment={reply} depth={depth + 1} />
+          <CommentItem
+            key={reply.id}
+            comment={reply}
+            depth={depth + 1}
+            entityType={entityType}
+            entityId={entityId}
+            onCommentsChanged={onCommentsChanged}
+          />
         ))}
     </div>
   )
 }
 
 export function ThreadedComments({
-  comments,
+  comments: initialComments,
   title = "Discussion",
+  entityType,
+  entityId,
+  onRefresh,
 }: {
   comments: Comment[]
   title?: string
+  entityType: "events" | "clubs"
+  entityId: string
+  onRefresh?: () => Promise<Comment[]>
 }) {
+  const [sortBy, setSortBy] = useState<"top" | "new">("top")
   const [newComment, setNewComment] = useState("")
+  const [posting, setPosting] = useState(false)
+  const [comments, setComments] = useState<Comment[]>(initialComments)
+
+  // Update local state when prop changes
+  useEffect(() => {
+    setComments(initialComments)
+  }, [initialComments])
+
   const totalComments = countComments(comments)
+  const sortedComments = sortRootComments(comments, sortBy)
+
+  const refreshComments = async () => {
+    if (!onRefresh) return []
+    const refreshedComments = await onRefresh()
+    setComments(refreshedComments || [])
+    return refreshedComments || []
+  }
+
+  const handlePost = async () => {
+    const trimmed = newComment.trim()
+    if (!trimmed || !entityId) return
+    const userId = typeof window !== "undefined" ? localStorage.getItem("userId") : null
+    if (!userId) {
+      window.location.href = "/auth/login"
+      return
+    }
+
+    setPosting(true)
+    try {
+      const res = await fetch(`/api/${entityType}/${entityId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, content: trimmed }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Failed to post comment")
+
+      if (data.success && data.data) {
+        setComments(prev => [...prev, data.data])
+      }
+
+      setNewComment("")
+      await refreshComments()
+    } catch (error) {
+      console.error("Post comment failed:", error)
+    } finally {
+      setPosting(false)
+    }
+  }
 
   return (
     <section className="rounded-xl border border-border bg-card p-6">
@@ -184,11 +291,25 @@ export function ThreadedComments({
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>Sort by:</span>
-          <button type="button" className="font-medium text-primary">
+          <button
+            type="button"
+            onClick={() => setSortBy("top")}
+            className={cn(
+              "font-medium transition-colors",
+              sortBy === "top" ? "text-primary" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
             Top
           </button>
           <span>/</span>
-          <button type="button" className="font-medium text-muted-foreground hover:text-foreground">
+          <button
+            type="button"
+            onClick={() => setSortBy("new")}
+            className={cn(
+              "font-medium transition-colors",
+              sortBy === "new" ? "text-primary" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
             New
           </button>
         </div>
@@ -210,16 +331,24 @@ export function ThreadedComments({
           />
           <button
             type="button"
-            className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            onClick={handlePost}
+            disabled={posting || !newComment.trim() || !entityId}
+            className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
-            Post
+            {posting ? "Posting..." : "Post"}
           </button>
         </div>
       </div>
 
       <div className="mt-6 divide-y divide-border/30">
-        {comments.map((comment) => (
-          <CommentItem key={comment.id} comment={comment} />
+        {sortedComments.map((comment) => (
+          <CommentItem
+            key={comment.id}
+            comment={comment}
+            entityType={entityType}
+            entityId={entityId}
+            onCommentsChanged={refreshComments}
+          />
         ))}
       </div>
     </section>
@@ -228,6 +357,15 @@ export function ThreadedComments({
 
 function countComments(comments: Comment[]): number {
   return comments.reduce((acc, c) => acc + 1 + countComments(c.replies), 0)
+}
+
+function sortRootComments(comments: Comment[], sortBy: "top" | "new"): Comment[] {
+  return [...comments].sort((a, b) => {
+    if (sortBy === "top") {
+      return b.votes - a.votes
+    }
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  })
 }
 
 function getTimeAgo(dateStr: string): string {

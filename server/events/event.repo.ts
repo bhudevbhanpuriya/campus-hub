@@ -47,6 +47,7 @@ export const eventRepo = {
         venue: string;
         clubId: string;
         createdBy: string;
+        image?: string;
     }) {
         await connectMongo();
         const exists = await Event.findOne({ title: data.title, clubId: data.clubId });
@@ -75,6 +76,25 @@ export const eventRepo = {
 
         if (clubId) {
             query.clubId = clubId;
+        }
+
+        const events = await Event.find(query)
+            .populate('clubId', 'name logo')
+            .sort({ date: 1 })
+            .lean();
+
+        return events.map(transformEventForFrontend);
+    },
+
+    async listEvents(clubId?: string, includePast = false) {
+        await connectMongo();
+
+        const query: any = {};
+        if (clubId) {
+            query.clubId = clubId;
+        }
+        if (!includePast) {
+            query.date = { $gte: new Date() };
         }
 
         const events = await Event.find(query)

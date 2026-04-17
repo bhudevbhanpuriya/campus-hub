@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { cn } from "@/lib/utils"
 
 type RsvpStatus = "GOING" | "INTERESTED" | "NOT_GOING" | null
@@ -8,20 +8,45 @@ type RsvpStatus = "GOING" | "INTERESTED" | "NOT_GOING" | null
 export function RSVPButtonGroup({
   initialStatus = null,
   eventId,
+  onStatusChange,
 }: {
   initialStatus?: RsvpStatus
   eventId: string
+  onStatusChange?: (status: RsvpStatus) => void
 }) {
   const [status, setStatus] = useState<RsvpStatus>(initialStatus)
   const [isLoading, setIsLoading] = useState(false)
 
+  useEffect(() => {
+    setStatus(initialStatus)
+  }, [initialStatus])
+
   const handleRSVP = async (newStatus: RsvpStatus) => {
-    setIsLoading(true)
+    const userId = typeof window !== "undefined" ? localStorage.getItem("userId") : null
+    if (!userId) {
+      window.location.href = "/auth/login"
+      return
+    }
+
     const nextStatus = status === newStatus ? null : newStatus
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    setStatus(nextStatus)
-    setIsLoading(false)
+    const apiStatus = nextStatus ?? "NOT_GOING"
+
+    setIsLoading(true)
+    try {
+      const res = await fetch(`/api/events/${eventId}/rsvp`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, status: apiStatus }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "RSVP failed")
+      setStatus(nextStatus)
+      onStatusChange?.(nextStatus)
+    } catch (error) {
+      console.error("RSVP failed:", error)
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (

@@ -5,6 +5,6 @@ export async function POST(req : NextRequest){
     return eventController.createEvent(req);
 }
 
-export async function GET(){
-    return eventController.listEvents()
+export async function GET(req: NextRequest){
+    return eventController.listEvents(req)
 }

@@ -1,20 +1,83 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { ClubCard } from "@/components/club-card"
-import { mockClubs, mockUserClubs } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
 const categories = ["All", "Technology", "Arts", "Engineering", "Business", "Environment"] as const
 type Category = (typeof categories)[number]
 
+interface Club {
+  id: string
+  name: string
+  description: string
+  memberCount: number
+  image: string
+  avatar: string
+  category: string
+}
+
 export default function ClubsPage() {
   const [activeCategory, setActiveCategory] = useState<Category>("All")
+  const [clubs, setClubs] = useState<Club[]>([])
+  const [loading, setLoading] = useState(true)
+  const [userClubs, setUserClubs] = useState<string[]>([])
 
-  const filteredClubs = mockClubs.filter((club) => {
+  useEffect(() => {
+    async function fetchClubs() {
+      try {
+        const response = await fetch("/api/clubs")
+        const data = await response.json()
+        if (data.success) {
+          setClubs(data.data)
+        }
+      } catch (error) {
+        console.error("Failed to fetch clubs:", error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    async function fetchUserClubs(uid: string) {
+      try {
+        const res = await fetch(`/api/users/${uid}/clubs`)
+        if (res.ok) {
+          const json = await res.json()
+          const clubs = json.data || []
+          setUserClubs(clubs.map((c: Club) => c.id))
+        }
+      } catch (error) {
+        console.error("Failed to fetch user clubs:", error)
+      }
+    }
+
+    fetchClubs()
+
+    const uid = typeof window !== "undefined" ? localStorage.getItem("userId") : null
+    if (uid) {
+      fetchUserClubs(uid)
+    }
+  }, [])
+
+  const filteredClubs = clubs.filter((club) => {
     if (activeCategory === "All") return true
     return club.category === activeCategory
   })
+
+  if (loading) {
+    return (
+      <div className="min-h-screen pt-24 pb-16">
+        <div className="mx-auto max-w-7xl px-6">
+          <div className="flex items-center justify-center py-24">
+            <div className="text-center">
+              <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-current border-r-transparent"></div>
+              <p className="mt-4 text-sm text-muted-foreground">Loading clubs...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen pt-24 pb-16">
@@ -84,7 +147,7 @@ export default function ClubsPage() {
               >
                 <ClubCard
                   club={club}
-                  isMember={mockUserClubs.includes(club.id)}
+                  isMember={userClubs.includes(club.id)}
                 />
               </div>
             ))

@@ -1,9 +1,38 @@
 import Link from "next/link"
 import { ClubCard } from "@/components/club-card"
-import { mockClubs, mockUserClubs } from "@/lib/mock-data"
 
-export function ClubsPreview() {
-  const popularClubs = mockClubs.slice(0, 4)
+interface Club {
+  id: string
+  name: string
+  description: string
+  memberCount: number
+  image: string
+  avatar: string
+  category: string
+}
+
+export async function ClubsPreview() {
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+  
+  let clubs: Club[] = []
+  
+  try {
+    const res = await fetch(`${baseUrl}/api/clubs`, {
+      cache: "no-store",
+    })
+
+    if (!res.ok) {
+      console.error("Failed to fetch clubs:", res.status, res.statusText)
+    } else {
+      const response = await res.json()
+      clubs = response.data || []
+      console.log("Clubs preview loaded with", clubs.length, "clubs")
+    }
+  } catch (error) {
+    console.error("Error fetching clubs:", error)
+  }
+
+  const popularClubs = clubs.slice(0, 4)
 
   return (
     <section className="mx-auto max-w-7xl px-6 py-24">
@@ -34,15 +63,21 @@ export function ClubsPreview() {
       </div>
 
       <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {popularClubs.map((club, i) => (
-          <div
-            key={club.id}
-            className="animate-slide-up"
-            style={{ animationDelay: `${i * 100}ms`, opacity: 0 }}
-          >
-            <ClubCard club={club} isMember={mockUserClubs.includes(club.id)} />
+        {popularClubs.length > 0 ? (
+          popularClubs.map((club: Club, i: number) => (
+            <div
+              key={club.id}
+              className="animate-slide-up"
+              style={{ animationDelay: `${i * 100}ms`, opacity: 0 }}
+            >
+              <ClubCard club={club} isMember={false} />
+            </div>
+          ))
+        ) : (
+          <div className="col-span-full py-12 text-center">
+            <p className="text-sm text-muted-foreground">No clubs available at the moment.</p>
           </div>
-        ))}
+        )}
       </div>
 
       <div className="mt-8 text-center md:hidden">

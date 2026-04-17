@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { cn } from "@/lib/utils"
-import type { AISummary } from "@/lib/mock-data"
+import type { AISummary } from "@/lib/types"
 
 export function AISummaryPanel({ summary }: { summary: AISummary }) {
   const [expanded, setExpanded] = useState(true)

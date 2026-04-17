@@ -42,6 +42,14 @@ export const commentRepo = {
         return Comment.find({parentCommentId});
     },
 
+    async listCommentsByThread(threadId: string) {
+        await connectMongo();
+        return Comment.find({ threadId })
+            .populate("userId", "name email")
+            .sort({ createdAt: 1 })
+            .lean();
+    },
+
     async incrementUpvotes(commentId: string) {
         await connectMongo();
         return Comment.findByIdAndUpdate(

@@ -9,8 +9,9 @@ export const commentService = {
     parentCommentId?: string;
   }) {
     const { threadId, userId, content, parentCommentId } = data;
+    const trimmedContent = typeof content === "string" ? content.trim() : "";
 
-    if (!threadId || !userId || !content) {
+    if (!threadId || !userId || !trimmedContent) {
       throw new Error("Missing required fields");
     }
 
@@ -29,7 +30,7 @@ export const commentService = {
     return commentRepo.createComment({
       threadId,
       userId,
-      content,
+      content: trimmedContent,
       parentCommentId,
     });
   },

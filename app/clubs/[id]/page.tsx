@@ -1,34 +1,197 @@
 "use client"
 
-import { use, useState } from "react"
+import { useState, useEffect, useCallback } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { EventCard } from "@/components/event-card"
 import { ThreadedComments } from "@/components/threaded-comments"
 import { AISummaryPanel } from "@/components/ai-summary"
-import {
-  mockClubs,
-  mockEvents,
-  mockComments,
-  mockAISummary,
-  mockUserClubs,
-  mockUserRsvps,
-} from "@/lib/mock-data"
+import type { Event as EventType } from "@/lib/types"
+import type { Comment, AISummary } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 type Tab = "events" | "about" | "discussions"
+type Props = {
+  params: { id: string }
+}
 
-export default function ClubDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>
-}) {
-  const { id } = use(params)
-  const club = mockClubs.find((c) => c.id === id) ?? mockClubs[0]
+interface Club {
+  id: string
+  name: string
+  description: string
+  memberCount: number
+  image: string
+  avatar: string
+  category: string
+}
+
+const placeholderAISummary: AISummary = {
+  summary: "Club discussions and insights will appear here once the AI summary feature is available.",
+  sentiment: "neutral",
+  topTopics: [],
+  keyInsights: [],
+}
+
+export default function ClubDetailPage({ params }: Props) {
+  const { id } = params
+  const [club, setClub] = useState<Club | null>(null)
+  const [clubEvents, setClubEvents] = useState<EventType[]>([])
+  const [userRsvps, setUserRsvps] = useState<Record<string, "GOING" | "INTERESTED" | "NOT_GOING">>({})
+  const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<Tab>("events")
-  const [isMember, setIsMember] = useState(mockUserClubs.includes(club.id))
+  const [isMember, setIsMember] = useState(false)
+  const [joinLoading, setJoinLoading] = useState(false)
+  const [clubComments, setClubComments] = useState<Comment[]>([])
 
-  const clubEvents = mockEvents.filter((e) => e.club.id === club.id)
+  const fetchClub = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/clubs/${id}`)
+      const data = await response.json()
+      if (data.success) {
+        setClub(data.data)
+      }
+    } catch (error) {
+      console.error("Failed to fetch club:", error)
+    } finally {
+      setLoading(false)
+    }
+  }, [id])
+
+  const fetchClubEvents = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/events?clubId=${id}&includePast=true`)
+      if (res.ok) {
+        const json = await res.json()
+        setClubEvents(json.data || [])
+      }
+    } catch (error) {
+      console.error("Failed to fetch club events:", error)
+    }
+  }, [id])
+
+  const fetchClubComments = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/clubs/${id}/comments`)
+      const data = await response.json()
+      if (data.success) {
+        setClubComments(data.data || [])
+        return data.data || []
+      }
+    } catch (error) {
+      console.error("Failed to fetch club comments:", error)
+    }
+    setClubComments([])
+    return []
+  }, [id])
+
+  const fetchUserMembership = useCallback(async (uid: string) => {
+    try {
+      const res = await fetch(`/api/users/${uid}/clubs`)
+      if (res.ok) {
+        const json = await res.json()
+        const clubs = json.data || []
+        setIsMember(clubs.some((c: Club) => c.id === id))
+      }
+    } catch (error) {
+      console.error("Failed to fetch user clubs:", error)
+    }
+  }, [id])
+
+  const fetchUserRsvps = useCallback(async (uid: string, eventIds: string[]) => {
+    if (eventIds.length === 0) return
+    const results = await Promise.all(
+      eventIds.map((eventId) =>
+        fetch(`/api/events/${eventId}/rsvp?userId=${uid}`).then((r) => r.json())
+      )
+    )
+    const map: Record<string, "GOING" | "INTERESTED" | "NOT_GOING"> = {}
+    results.forEach((res, i) => {
+      if (res.data?.status) {
+        map[eventIds[i]] = res.data.status
+      }
+    })
+    setUserRsvps(map)
+  }, [])
+
+  useEffect(() => {
+    fetchClub()
+  }, [fetchClub])
+
+  useEffect(() => {
+    if (club) {
+      fetchClubEvents()
+      fetchClubComments()
+    }
+  }, [club, fetchClubEvents, fetchClubComments])
+
+  useEffect(() => {
+    const uid = typeof window !== "undefined" ? localStorage.getItem("userId") : null
+    if (uid && club) {
+      fetchUserMembership(uid)
+    }
+  }, [club, fetchUserMembership])
+
+  useEffect(() => {
+    const uid = typeof window !== "undefined" ? localStorage.getItem("userId") : null
+    if (uid && clubEvents.length > 0) {
+      fetchUserRsvps(uid, clubEvents.map((e) => e.id))
+    }
+  }, [clubEvents, fetchUserRsvps])
+
+  const handleJoinLeave = async () => {
+    const uid = typeof window !== "undefined" ? localStorage.getItem("userId") : null
+    if (!uid) {
+      window.location.href = "/auth/login"
+      return
+    }
+
+    setJoinLoading(true)
+    try {
+      const endpoint = isMember
+        ? `/api/clubs/${id}/leave`
+        : `/api/clubs/${id}/join`
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: uid }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Failed to update membership")
+      setIsMember(!isMember)
+    } catch (error) {
+      console.error("Join/Leave failed:", error)
+    } finally {
+      setJoinLoading(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen pt-24">
+        <div className="flex items-center justify-center py-24">
+          <div className="text-center">
+            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-current border-r-transparent"></div>
+            <p className="mt-4 text-sm text-muted-foreground">Loading club...</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!club) {
+    return (
+      <div className="min-h-screen pt-24">
+        <div className="flex items-center justify-center py-24">
+          <div className="text-center">
+            <h2 className="text-2xl font-bold">Club not found</h2>
+            <Link href="/clubs" className="mt-4 inline-block text-primary hover:underline">
+              Back to clubs
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   const tabs: { key: Tab; label: string; count?: number }[] = [
     { key: "events", label: "Events", count: clubEvents.length },
@@ -90,7 +253,7 @@ export default function ClubDetailPage({
                       />
                     ))}
                     <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-secondary text-[9px] font-medium text-muted-foreground">
-                      +{club.memberCount - 4}
+                      +{Math.max(0, club.memberCount - 4)}
                     </span>
                   </div>
                 </div>
@@ -98,7 +261,8 @@ export default function ClubDetailPage({
 
               <button
                 type="button"
-                onClick={() => setIsMember(!isMember)}
+                onClick={handleJoinLeave}
+                disabled={joinLoading}
                 className={cn(
                   "flex-shrink-0 rounded-full px-6 py-2.5 text-sm font-semibold transition-all",
                   isMember
@@ -106,7 +270,7 @@ export default function ClubDetailPage({
                     : "bg-primary text-primary-foreground hover:bg-primary/90"
                 )}
               >
-                {isMember ? "Leave Club" : "Join Club"}
+                {joinLoading ? "..." : isMember ? "Leave Club" : "Join Club"}
               </button>
             </div>
           </div>
@@ -159,7 +323,7 @@ export default function ClubDetailPage({
                 >
                   <EventCard
                     event={event}
-                    rsvpStatus={mockUserRsvps[event.id] ?? null}
+                    rsvpStatus={userRsvps[event.id] ?? null}
                   />
                 </div>
               ))
@@ -174,7 +338,7 @@ export default function ClubDetailPage({
                   No events yet
                 </h3>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  This club hasn{"'"}t organized any events.
+                  This club hasn&apos;t organized any events.
                 </p>
               </div>
             )}
@@ -221,10 +385,13 @@ export default function ClubDetailPage({
 
         {activeTab === "discussions" && (
           <div className="space-y-8 animate-fade-in">
-            <AISummaryPanel summary={mockAISummary} />
+            <AISummaryPanel summary={placeholderAISummary} />
             <ThreadedComments
-              comments={mockComments}
+              comments={clubComments}
               title="Club Discussion"
+              entityType="clubs"
+              entityId={id}
+              onRefresh={fetchClubComments}
             />
           </div>
         )}

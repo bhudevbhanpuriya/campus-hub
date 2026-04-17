@@ -9,13 +9,14 @@ export const clubService = {
     data: {
       name: string;
       description: string;
+      category: string;
       logo?: string;
       coverImage?: string;
     }
   ) {
-    const { name, description, logo, coverImage } = data;
+    const { name, description, category, logo, coverImage } = data;
 
-    if (!name || !description) {
+    if (!name || !description || !category) {
       throw new Error("Missing required fields");
     }
 
@@ -30,6 +31,7 @@ export const clubService = {
     const club = await clubRepo.createClub({
       name,
       description,
+      category,
       logo,
       coverImage,
       membersCount: 1,
@@ -48,6 +50,19 @@ export const clubService = {
       description: club.description,
       membersCount: club.membersCount,
     };
+  },
+
+  async listClubs() {
+    return clubRepo.listClubs();
+  },
+
+  async getClub(clubId: string) {
+    if (!clubId) throw new Error("Club ID required");
+    
+    const club = await clubRepo.findById(clubId);
+    if (!club) throw new Error("Club not found");
+    
+    return club;
   },
 
   async joinClub(userId: string, clubId: string) {

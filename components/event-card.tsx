@@ -3,7 +3,7 @@
 import Link from "next/link"
 import Image from "next/image"
 import { cn } from "@/lib/utils"
-import type { Event } from "@/lib/mock-data"
+import type { Event } from "@/lib/types"
 
 function StatusBadge({
   status,
@@ -79,13 +79,18 @@ export function EventCard({
             </div>
           </div>
           <div className="relative p-6">
-           {event.club && (
-            <img
-              src={event.club.avatar || "/placeholder.svg"}
-              alt={event.club.name}
-              className="h-6 w-6 rounded-full"
-            />
-          )}
+           {event?.club && (
+            <div className="flex items-center gap-3">
+              <img
+                src={event?.club?.avatar || "/placeholder.svg"}
+                alt={event?.club?.name || "Club"}
+                className="h-6 w-6 rounded-full"
+              />
+              <span className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+                {event?.club?.name || "Unknown Club"}
+              </span>
+            </div>
+           )}
 
             <h3 className="mt-3 font-serif text-2xl font-bold tracking-tight text-foreground transition-colors group-hover:text-primary lg:text-3xl">
               {event.title}
@@ -122,12 +127,12 @@ export function EventCard({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <img
-                  src={event.club.avatar || "/placeholder.svg"}
-                  alt={event.club.name}
+                  src={event?.club?.avatar || "/placeholder.svg"}
+                  alt={event?.club?.name || "Club"}
                   className="h-5 w-5 rounded-full"
                 />
                 <span className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
-                  {event.club.name}
+                  {event?.club?.name || "Unknown Club"}
                 </span>
               </div>
               <StatusBadge status={event.status} rsvpStatus={rsvpStatus} />

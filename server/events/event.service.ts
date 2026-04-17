@@ -10,17 +10,18 @@ export const eventService = {
     venue: string;
     clubId: string;
     createdBy: string;
+    image?: string;
   }) {
-    const { title, description, date, venue, clubId, createdBy } = data;
+    const { title, description, date, venue, clubId, createdBy, image } = data;
 
     if (!title || !description || !date || !venue || !clubId || !createdBy) {
       throw new Error("Missing required fields");
     }
 
-    const isAllowed = await clubService.isClubAdmin(createdBy, clubId);
-    if (!isAllowed) {
-      throw new Error("Only club admins can create events");
-    }
+    // const isAllowed = await clubService.isClubAdmin(createdBy, clubId);
+    // if (!isAllowed) {
+    //   throw new Error("Only club admins can create events");
+    // }
 
     if (new Date(date) < new Date()) {
       throw new Error("Event date cannot be in the past");
@@ -33,6 +34,7 @@ export const eventService = {
       venue,
       clubId,
       createdBy,
+      image,
     });
 
     return {
@@ -52,8 +54,16 @@ export const eventService = {
     return event;
   },
 
-  async listEvents() {
-    return eventRepo.listUpcomingEvents();
+  async getRsvpStatus(eventId: string, userId?: string) {
+    if (!eventId) throw new Error("Event ID required");
+    if (!userId) return null;
+
+    const rsvp = await rsvpRepo.findUserRSVP(userId, eventId);
+    return rsvp?.status ?? null;
+  },
+
+  async listEvents(clubId?: string, includePast?: boolean) {
+    return eventRepo.listEvents(clubId, includePast);
   },
 
   async rsvpEvent(
@@ -88,7 +98,7 @@ export const eventService = {
       await eventRepo.decrementRsvpCount(eventId);
     }
 
-    await rsvpRepo.createOrUpdateRSVP({userId, eventId, status});
+    await rsvpRepo.createOrUpdateRSVP({ userId, eventId, status });
 
     return { success: true, status };
   },

@@ -1,26 +1,75 @@
 "use client"
 
-import { use } from "react"
+import { useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
+import { api } from "@/lib/api"
 import { RSVPButtonGroup } from "@/components/rsvp-button-group"
 import { ThreadedComments } from "@/components/threaded-comments"
 import { AISummaryPanel } from "@/components/ai-summary"
-import {
-  mockEvents,
-  mockComments,
-  mockAISummary,
-  mockUserRsvps,
-} from "@/lib/mock-data"
 
-export default function EventDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>
-}) {
-  const { id } = use(params)
-  const event = mockEvents.find((e) => e.id === id) ?? mockEvents[0]
-  const rsvpStatus = mockUserRsvps[event.id] ?? null
+type Props = {
+  params: { id: string }
+}
+
+
+export default function EventDetailPage({ params }: Props) {
+  const { id } = params;
+  const [event, setEvent] = useState<any>(null);
+  const [comments, setComments] = useState<any[]>([]);
+  const [aiSummary, setAiSummary] = useState<any>(null);
+  const [rsvpStatus, setRsvpStatus] = useState<"GOING" | "INTERESTED" | "NOT_GOING" | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchEventData() {
+      try {
+        const eventData = await api.get(`/api/events/${id}`);
+        setEvent(eventData);
+
+        const commentsData = await api.get(`/api/events/${id}/comments`);
+        setComments(commentsData || []);
+
+        const userId = typeof window !== "undefined" ? localStorage.getItem("userId") : null;
+        if (userId) {
+          const rsvpRes = await fetch(`/api/events/${id}/rsvp?userId=${userId}`);
+          if (rsvpRes.ok) {
+            const rsvpJson = await rsvpRes.json();
+            setRsvpStatus(rsvpJson.data?.status ?? null);
+          }
+        }
+      } catch (error) {
+        console.error("Error fetching event data:", error);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchEventData();
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-center">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading event...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!event) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold mb-2">Event not found</h1>
+          <Link href="/events" className="text-primary hover:underline">
+            Back to Events
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   const formattedDate = new Date(event.date).toLocaleDateString("en-US", {
     weekday: "long",
@@ -112,11 +161,8 @@ export default function EventDetailPage({
                 About This Event
               </h2>
               <div className="mt-4 space-y-4">
-                {event.description.split("\n\n").map((paragraph, i) => (
-                  <p
-                    key={`p-${i}`}
-                    className="text-base leading-relaxed text-foreground/85"
-                  >
+                {event.description.split("\n\n").map((paragraph: string, i: number) => (
+                  <p key={`p-${i}`} className="text-base leading-relaxed text-foreground/85">
                     {paragraph}
                   </p>
                 ))}
@@ -124,12 +170,19 @@ export default function EventDetailPage({
             </div>
 
             {/* AI Summary - Standing Out */}
-            <AISummaryPanel summary={mockAISummary} />
+            {aiSummary && <AISummaryPanel summary={aiSummary} />}
 
-            {/* Threaded Comments - Standing Out */}
+            {/* Threaded Comments */}
             <ThreadedComments
-              comments={mockComments}
+              comments={comments}
               title="Discussion"
+              entityType="events"
+              entityId={id}
+              onRefresh={async () => {
+                const refreshed = await api.get(`/api/events/${id}/comments`);
+                setComments(refreshed || []);
+                return refreshed || [];
+              }}
             />
           </div>
 

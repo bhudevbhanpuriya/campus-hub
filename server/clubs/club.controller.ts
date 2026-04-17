@@ -5,7 +5,7 @@ export const clubController = {
   async createClub(req: NextRequest) {
     try {
       const body = await req.json();
-      const { userId, name, description, logo, coverImage } = body;
+      const { userId, name, description, category, logo, coverImage } = body;
 
       if (!userId) {
         return NextResponse.json(
@@ -17,6 +17,7 @@ export const clubController = {
       const club = await clubService.createClub(userId, {
         name,
         description,
+        category,
         logo,
         coverImage,
       });
@@ -29,6 +30,43 @@ export const clubController = {
       return NextResponse.json(
         { error: error.message },
         { status: 400 }
+      );
+    }
+  },
+
+  async listClubs() {
+    try {
+      const clubs = await clubService.listClubs();
+      return NextResponse.json(
+        { success: true, data: clubs },
+        { status: 200 }
+      );
+    } catch (error: any) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 500 }
+      );
+    }
+  },
+
+  async getClub(clubId: string) {
+    try {
+      if (!clubId) {
+        return NextResponse.json(
+          { error: "Club ID required" },
+          { status: 400 }
+        );
+      }
+
+      const club = await clubService.getClub(clubId);
+      return NextResponse.json(
+        { success: true, data: club },
+        { status: 200 }
+      );
+    } catch (error: any) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 404 }
       );
     }
   },

@@ -18,12 +18,29 @@ export function Navbar() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [userName, setUserName] = useState("")
 
-  useEffect(() => {
-    // Check if user is logged in
+  const syncAuthState = () => {
     const userId = localStorage.getItem("userId")
     const storedName = localStorage.getItem("userName")
     setIsAuthenticated(!!userId)
     setUserName(storedName || "User")
+  }
+
+  useEffect(() => {
+    // Keep navbar auth state in sync after login/logout and route changes
+    syncAuthState()
+  }, [pathname])
+
+  useEffect(() => {
+    const onStorage = () => syncAuthState()
+    const onFocus = () => syncAuthState()
+
+    window.addEventListener("storage", onStorage)
+    window.addEventListener("focus", onFocus)
+
+    return () => {
+      window.removeEventListener("storage", onStorage)
+      window.removeEventListener("focus", onFocus)
+    }
   }, [])
 
   const handleLogout = () => {
@@ -40,8 +57,8 @@ export function Navbar() {
         <Link href="/" className="flex items-center">
           <span className="text-lg font-bold tracking-tight text-foreground">
             Campus
-          </span>
-          <span className="text-lg font-bold tracking-tight text-primary">
+          {/* </span>
+          <span className="text-lg font-bold tracking-tight text-primary"> */}
             Hub
           </span>
         </Link>
@@ -69,6 +86,12 @@ export function Navbar() {
         <div className="hidden items-center gap-4 md:flex">
           {isAuthenticated ? (
             <div className="flex items-center gap-3">
+              <Link
+                href="/me"
+                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Dashboard
+              </Link>
               <span className="text-sm text-muted-foreground">{userName}</span>
               <div className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-secondary">
                 <img
@@ -147,6 +170,34 @@ export function Navbar() {
                 {link.label}
               </Link>
             ))}
+            {isAuthenticated ? (
+              <div className="pt-4">
+                <div className="mb-3 text-sm text-muted-foreground">{userName}</div>
+                <button
+                  onClick={handleLogout}
+                  className="w-full rounded-full border border-border px-4 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+                >
+                  Logout
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3 pt-4">
+                <Link
+                  href="/auth/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-full border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+                >
+                  Login
+                </Link>
+                <Link
+                  href="/auth/register"
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-all hover:bg-primary/90"
+                >
+                  Sign Up
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       )}

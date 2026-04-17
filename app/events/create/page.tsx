@@ -38,6 +38,9 @@ export default function CreateEventPage() {
         e.preventDefault()
         setError("")
 
+        console.log("User ID:", userId)
+        console.log("Form Data:", formData)
+
         if (!userId) {
             setError("You must be logged in to create an event")
             return
@@ -46,19 +49,26 @@ export default function CreateEventPage() {
         setLoading(true)
 
         try {
+            const payload = {
+                ...formData,
+                createdBy: userId,
+                date: new Date(formData.date).toISOString(),
+                // Only include image if provided
+                image: formData.image || undefined,
+            }
+
+            console.log("Sending payload:", payload)
+
             const response = await fetch("/api/events", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    ...formData,
-                    createdBy: userId,
-                    date: new Date(formData.date).toISOString(),
-                    // Only include image if provided
-                    image: formData.image || undefined,
-                }),
+                body: JSON.stringify(payload),
             })
 
+            console.log("Response status:", response.status)
+
             const data = await response.json()
+            console.log("Response data:", data)
 
             if (!response.ok) {
                 throw new Error(data.error || "Failed to create event")
@@ -67,6 +77,7 @@ export default function CreateEventPage() {
             // Redirect to events page on success
             router.push("/events")
         } catch (err: any) {
+            console.error("Error creating event:", err)
             setError(err.message)
         } finally {
             setLoading(false)
