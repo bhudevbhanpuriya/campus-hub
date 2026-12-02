@@ -10,6 +10,7 @@
 
 @layer base {
   :root {
+    --font-playfair: "Playfair Display Variable", Georgia, serif;
     --background: 0 0% 4%;
     --foreground: 40 10% 92%;
     --card: 0 0% 7%;

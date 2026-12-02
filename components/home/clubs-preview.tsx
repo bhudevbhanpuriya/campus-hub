@@ -1,36 +1,12 @@
 import Link from "next/link"
 import { ClubCard } from "@/components/club-card"
-
-interface Club {
-  id: string
-  name: string
-  description: string
-  memberCount: number
-  image: string
-  avatar: string
-  category: string
-}
+import { clubService } from "@/server/clubs/club.service"
 
 export async function ClubsPreview() {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
-  
-  let clubs: Club[] = []
-  
-  try {
-    const res = await fetch(`${baseUrl}/api/clubs`, {
-      cache: "no-store",
-    })
-
-    if (!res.ok) {
-      console.error("Failed to fetch clubs:", res.status, res.statusText)
-    } else {
-      const response = await res.json()
-      clubs = response.data || []
-      console.log("Clubs preview loaded with", clubs.length, "clubs")
-    }
-  } catch (error) {
-    console.error("Error fetching clubs:", error)
-  }
+  const clubs = await clubService.listClubs().catch((error: unknown) => {
+    console.error("Failed to load clubs preview:", error)
+    return []
+  })
 
   const popularClubs = clubs.slice(0, 4)
 
@@ -64,7 +40,7 @@ export async function ClubsPreview() {
 
       <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {popularClubs.length > 0 ? (
-          popularClubs.map((club: Club, i: number) => (
+          popularClubs.map((club, i) => (
             <div
               key={club.id}
               className="animate-slide-up"

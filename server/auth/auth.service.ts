@@ -1,64 +1,43 @@
 import bcrypt from "bcryptjs";
+import type { AuthUser } from "@/lib/types";
+import type { IUser } from "@/server/models/user.model";
 import { userRepo } from "@/server/users/user.repo";
 
+export function toAuthUser(user: IUser & { _id: { toString(): string } }): AuthUser {
+  return {
+    id: user._id.toString(),
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    googleLinked: Boolean(user.googleSubject),
+  };
+}
+
 export const authService = {
-    async registerUser(data: {
-            email: string;
-            password: string;
-            name: string;
-        }) {
-        const { email, password, name } = data;
+  async registerUser({ email, password, name }: { email: string; password: string; name: string }) {
+    if (!email || !password || !name) {
+      throw new Error("Missing required fields");
+    }
 
-        if (!email || !password || !name) {
-            throw new Error("Missing required fields");
-        }
+    if (await userRepo.existsByEmail(email)) {
+      throw new Error("User already exists");
+    }
 
-        const exists = await userRepo.existsByEmail(email);
-        if (exists) {
-            throw new Error("User already exists");
-        }
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = await userRepo.create({ email, passwordHash, name, role: "STUDENT" });
+    return toAuthUser(user);
+  },
 
-        const passwordHash = await bcrypt.hash(password, 10);
+  async loginUser(email: string, password: string) {
+    if (!email || !password) {
+      throw new Error("Email and password required");
+    }
 
-        const user = await userRepo.create({
-            email,
-            passwordHash,
-            name,
-            role: "STUDENT",
-        });
+    const user = await userRepo.findByEmail(email);
+    if (!user?.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
+      throw new Error("Invalid credentials");
+    }
 
-
-        return {
-            id: user._id,
-            email: user.email,
-            name: user.name,
-            role: user.role,
-        };
-    },
-
-    async loginUser(email: string, password: string) {
-        if (!email || !password) {
-            throw new Error("Email and password required");
-        }
-
-        // 1. Find user
-        const user = await userRepo.findByEmail(email);
-        if (!user) {
-            throw new Error("Invalid credentials");
-        }
-
-        // 2. Compare password
-        const isValid = await bcrypt.compare(password, user.passwordHash);
-        if (!isValid) {
-            throw new Error("Invalid credentials");
-        }
-
-        // 3. Return safe user
-        return {
-            id: user._id,
-            email: user.email,
-            name: user.name,
-            role: user.role,
-        };
-    },
+    return toAuthUser(user);
+  },
 };

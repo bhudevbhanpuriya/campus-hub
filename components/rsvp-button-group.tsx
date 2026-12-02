@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useAuth } from "@/components/auth-provider"
 import { cn } from "@/lib/utils"
 
 type RsvpStatus = "GOING" | "INTERESTED" | "NOT_GOING" | null
@@ -14,6 +15,7 @@ export function RSVPButtonGroup({
   eventId: string
   onStatusChange?: (status: RsvpStatus) => void
 }) {
+  const { user, loading: sessionLoading } = useAuth()
   const [status, setStatus] = useState<RsvpStatus>(initialStatus)
   const [isLoading, setIsLoading] = useState(false)
 
@@ -22,8 +24,7 @@ export function RSVPButtonGroup({
   }, [initialStatus])
 
   const handleRSVP = async (newStatus: RsvpStatus) => {
-    const userId = typeof window !== "undefined" ? localStorage.getItem("userId") : null
-    if (!userId) {
+    if (!user) {
       window.location.href = "/auth/login"
       return
     }
@@ -36,7 +37,7 @@ export function RSVPButtonGroup({
       const res = await fetch(`/api/events/${eventId}/rsvp`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, status: apiStatus }),
+        body: JSON.stringify({ status: apiStatus }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "RSVP failed")
@@ -54,7 +55,7 @@ export function RSVPButtonGroup({
       <button
         type="button"
         onClick={() => handleRSVP("GOING")}
-        disabled={isLoading}
+        disabled={sessionLoading || isLoading}
         className={cn(
           "relative flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold tracking-wide transition-all duration-300",
           status === "GOING"
@@ -81,7 +82,7 @@ export function RSVPButtonGroup({
       <button
         type="button"
         onClick={() => handleRSVP("INTERESTED")}
-        disabled={isLoading}
+        disabled={sessionLoading || isLoading}
         className={cn(
           "relative flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold tracking-wide transition-all duration-300",
           status === "INTERESTED"
@@ -108,7 +109,7 @@ export function RSVPButtonGroup({
       <button
         type="button"
         onClick={() => handleRSVP("NOT_GOING")}
-        disabled={isLoading}
+        disabled={sessionLoading || isLoading}
         className={cn(
           "relative flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold tracking-wide transition-all duration-300",
           status === "NOT_GOING"

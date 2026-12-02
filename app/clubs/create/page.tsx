@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useAuth } from "@/components/auth-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -22,24 +23,17 @@ export default function CreateClubPage() {
     })
     const [error, setError] = useState("")
     const [loading, setLoading] = useState(false)
-    const [userId, setUserId] = useState<string | null>(null)
+    const { user, loading: sessionLoading } = useAuth()
 
     useEffect(() => {
-        // Get user ID from localStorage
-        const storedUserId = localStorage.getItem("userId")
-        if (!storedUserId) {
-            // Redirect to login if not authenticated
-            router.push("/auth/login")
-        } else {
-            setUserId(storedUserId)
-        }
-    }, [router])
+        if (!sessionLoading && !user) router.replace("/auth/login")
+    }, [router, sessionLoading, user])
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         setError("")
 
-        if (!userId) {
+        if (!user) {
             setError("You must be logged in to create a club")
             return
         }
@@ -52,7 +46,6 @@ export default function CreateClubPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     ...formData,
-                    userId,
                     // Only include logo and coverImage if they're provided
                     logo: formData.logo || undefined,
                     coverImage: formData.coverImage || undefined,
@@ -74,8 +67,8 @@ export default function CreateClubPage() {
         }
     }
 
-    if (!userId) {
-        return null // Don't render form until user is loaded
+    if (!user) {
+        return null
     }
 
     return (

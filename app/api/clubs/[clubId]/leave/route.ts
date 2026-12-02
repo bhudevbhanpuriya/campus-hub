@@ -4,7 +4,8 @@ import { NextRequest } from "next/server";
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { clubId: string } }
+  { params }: { params: Promise<{ clubId: string }> }
 ) {
-  return clubController.leaveClub(req, params.clubId);
+  const { clubId } = await params;
+  return clubController.leaveClub(req, clubId);
 }

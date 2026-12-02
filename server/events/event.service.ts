@@ -1,6 +1,7 @@
+import connectMongo from "@/lib/mongodb";
 import { eventRepo } from "./event.repo";
-import { clubService } from "../clubs/club.service";
 import { rsvpRepo } from "./rsvp.repo";
+import type { RSVPStatus } from "../models/rsvp.model";
 
 export const eventService = {
   async createEvent(data: {
@@ -17,11 +18,6 @@ export const eventService = {
     if (!title || !description || !date || !venue || !clubId || !createdBy) {
       throw new Error("Missing required fields");
     }
-
-    // const isAllowed = await clubService.isClubAdmin(createdBy, clubId);
-    // if (!isAllowed) {
-    //   throw new Error("Only club admins can create events");
-    // }
 
     if (new Date(date) < new Date()) {
       throw new Error("Event date cannot be in the past");
@@ -69,36 +65,30 @@ export const eventService = {
   async rsvpEvent(
     userId: string,
     eventId: string,
-    status: "GOING" | "INTERESTED" | "NOT_GOING"
+    status: RSVPStatus
   ) {
     if (!userId || !eventId || !status) {
       throw new Error("Missing required fields");
     }
 
-    const event = await eventRepo.findById(eventId);
-    if (!event) throw new Error("Event not found");
+    const db = await connectMongo();
+    await db.connection.transaction(async (session) => {
+      const event = await eventRepo.findForRsvp(eventId, session);
+      if (!event) throw new Error("Event not found");
 
-    // Business rules
-    if (event.createdBy.toString() === userId) {
-      throw new Error("Cannot RSVP to your own event");
-    }
+      if (event.createdBy?.toString() === userId) {
+        throw new Error("Cannot RSVP to your own event");
+      }
 
-    if (event.date < new Date()) {
-      throw new Error("Event already started");
-    }
+      if (event.date < new Date()) {
+        throw new Error("Event already started");
+      }
 
-    // Upsert RSVP
-    const prevRSVP = await rsvpRepo.findUserRSVP(userId, eventId);
-
-    if (!prevRSVP && status !== "NOT_GOING") {
-      await eventRepo.incrementRsvpCount(eventId);
-    }
-
-    if (prevRSVP && status === "NOT_GOING") {
-      await eventRepo.decrementRsvpCount(eventId);
-    }
-
-    await rsvpRepo.createOrUpdateRSVP({ userId, eventId, status });
+      const countChange = await rsvpRepo.createOrUpdateRSVP({ userId, eventId, status }, session);
+      if (countChange !== 0) {
+        await eventRepo.adjustRsvpCount(eventId, countChange, session);
+      }
+    });
 
     return { success: true, status };
   },

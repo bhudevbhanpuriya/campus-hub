@@ -1,5 +1,6 @@
 import { v2 as cloudinary } from 'cloudinary';
 import { NextRequest, NextResponse } from 'next/server';
+import { getSessionUserId, signInRequired } from "@/server/auth/session";
 
 // Configure Cloudinary
 cloudinary.config({
@@ -10,6 +11,8 @@ cloudinary.config({
 
 export async function POST(request: NextRequest) {
     try {
+        if (!(await getSessionUserId(request))) return signInRequired();
+
         const formData = await request.formData();
         const file = formData.get('file') as File;
         const folder = formData.get('folder') as string || 'campus-hub';

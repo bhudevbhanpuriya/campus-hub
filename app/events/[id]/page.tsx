@@ -1,20 +1,23 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { use, useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { api } from "@/lib/api"
+import { useAuth } from "@/components/auth-provider"
 import { RSVPButtonGroup } from "@/components/rsvp-button-group"
 import { ThreadedComments } from "@/components/threaded-comments"
 import { AISummaryPanel } from "@/components/ai-summary"
 
 type Props = {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
 
 export default function EventDetailPage({ params }: Props) {
-  const { id } = params;
+  const { id } = use(params);
+  const { user } = useAuth();
+  const userId = user?.id;
   const [event, setEvent] = useState<any>(null);
   const [comments, setComments] = useState<any[]>([]);
   const [aiSummary, setAiSummary] = useState<any>(null);
@@ -29,15 +32,6 @@ export default function EventDetailPage({ params }: Props) {
 
         const commentsData = await api.get(`/api/events/${id}/comments`);
         setComments(commentsData || []);
-
-        const userId = typeof window !== "undefined" ? localStorage.getItem("userId") : null;
-        if (userId) {
-          const rsvpRes = await fetch(`/api/events/${id}/rsvp?userId=${userId}`);
-          if (rsvpRes.ok) {
-            const rsvpJson = await rsvpRes.json();
-            setRsvpStatus(rsvpJson.data?.status ?? null);
-          }
-        }
       } catch (error) {
         console.error("Error fetching event data:", error);
       } finally {
@@ -46,6 +40,29 @@ export default function EventDetailPage({ params }: Props) {
     }
     fetchEventData();
   }, [id]);
+
+  useEffect(() => {
+    if (!userId) {
+      setRsvpStatus(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    async function fetchStatus() {
+      try {
+        const response = await fetch(`/api/events/${id}/rsvp`, { signal: controller.signal });
+        if (response.ok) {
+          const json = await response.json();
+          if (!controller.signal.aborted) setRsvpStatus(json.data?.status ?? null);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) console.error("Error fetching RSVP status:", error);
+      }
+    }
+
+    void fetchStatus();
+    return () => controller.abort();
+  }, [id, userId]);
 
   if (loading) {
     return (

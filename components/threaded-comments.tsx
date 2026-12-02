@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useAuth } from "@/components/auth-provider"
 import { cn } from "@/lib/utils"
 import type { Comment } from "@/lib/types"
 
@@ -50,6 +51,7 @@ function CommentItem({
   entityId: string
   onCommentsChanged?: () => Promise<Comment[]>
 }) {
+  const { user, loading: sessionLoading } = useAuth()
   const [votes, setVotes] = useState(comment.votes)
   const [userVote, setUserVote] = useState(comment.userVote)
   const [showReply, setShowReply] = useState(false)
@@ -75,8 +77,7 @@ function CommentItem({
     const trimmed = replyText.trim()
     if (!trimmed) return
 
-    const userId = typeof window !== "undefined" ? localStorage.getItem("userId") : null
-    if (!userId) {
+    if (!user) {
       window.location.href = "/auth/login"
       return
     }
@@ -87,7 +88,6 @@ function CommentItem({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          userId,
           content: trimmed,
           parentCommentId: comment.id,
         }),
@@ -179,7 +179,7 @@ function CommentItem({
                     <button
                       type="button"
                       onClick={handleReplySubmit}
-                      disabled={isReplying || !replyText.trim()}
+                      disabled={sessionLoading || isReplying || !replyText.trim()}
                       className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                     >
                       {isReplying ? "Posting..." : "Post"}
@@ -228,6 +228,7 @@ export function ThreadedComments({
   entityId: string
   onRefresh?: () => Promise<Comment[]>
 }) {
+  const { user, loading: sessionLoading } = useAuth()
   const [sortBy, setSortBy] = useState<"top" | "new">("top")
   const [newComment, setNewComment] = useState("")
   const [posting, setPosting] = useState(false)
@@ -251,8 +252,7 @@ export function ThreadedComments({
   const handlePost = async () => {
     const trimmed = newComment.trim()
     if (!trimmed || !entityId) return
-    const userId = typeof window !== "undefined" ? localStorage.getItem("userId") : null
-    if (!userId) {
+    if (!user) {
       window.location.href = "/auth/login"
       return
     }
@@ -262,7 +262,7 @@ export function ThreadedComments({
       const res = await fetch(`/api/${entityType}/${entityId}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, content: trimmed }),
+        body: JSON.stringify({ content: trimmed }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "Failed to post comment")
@@ -332,7 +332,7 @@ export function ThreadedComments({
           <button
             type="button"
             onClick={handlePost}
-            disabled={posting || !newComment.trim() || !entityId}
+            disabled={sessionLoading || posting || !newComment.trim() || !entityId}
             className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {posting ? "Posting..." : "Post"}

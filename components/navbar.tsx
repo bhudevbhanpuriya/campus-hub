@@ -2,7 +2,8 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useState, useEffect } from "react"
+import { useState } from "react"
+import { useAuth } from "@/components/auth-provider"
 import { cn } from "@/lib/utils"
 
 const navLinks = [
@@ -15,40 +16,23 @@ const navLinks = [
 export function Navbar() {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [userName, setUserName] = useState("")
+  const { user, loading, setUser } = useAuth()
+  const [logoutPending, setLogoutPending] = useState(false)
+  const [logoutError, setLogoutError] = useState(false)
 
-  const syncAuthState = () => {
-    const userId = localStorage.getItem("userId")
-    const storedName = localStorage.getItem("userName")
-    setIsAuthenticated(!!userId)
-    setUserName(storedName || "User")
-  }
-
-  useEffect(() => {
-    // Keep navbar auth state in sync after login/logout and route changes
-    syncAuthState()
-  }, [pathname])
-
-  useEffect(() => {
-    const onStorage = () => syncAuthState()
-    const onFocus = () => syncAuthState()
-
-    window.addEventListener("storage", onStorage)
-    window.addEventListener("focus", onFocus)
-
-    return () => {
-      window.removeEventListener("storage", onStorage)
-      window.removeEventListener("focus", onFocus)
+  const handleLogout = async () => {
+    setLogoutPending(true)
+    setLogoutError(false)
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" })
+      if (!response.ok) throw new Error("Sign-out failed")
+      setUser(null)
+      window.location.assign("/")
+    } catch {
+      setLogoutError(true)
+    } finally {
+      setLogoutPending(false)
     }
-  }, [])
-
-  const handleLogout = () => {
-    localStorage.removeItem("userId")
-    localStorage.removeItem("userName")
-    localStorage.removeItem("userEmail")
-    setIsAuthenticated(false)
-    window.location.href = "/"
   }
 
   return (
@@ -84,7 +68,7 @@ export function Navbar() {
         </div>
 
         <div className="hidden items-center gap-4 md:flex">
-          {isAuthenticated ? (
+          {user ? (
             <div className="flex items-center gap-3">
               <Link
                 href="/me"
@@ -92,22 +76,23 @@ export function Navbar() {
               >
                 Dashboard
               </Link>
-              <span className="text-sm text-muted-foreground">{userName}</span>
+              <span className="text-sm text-muted-foreground">{user.name}</span>
               <div className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-secondary">
                 <img
-                  src={`https://api.dicebear.com/9.x/avataaars/svg?seed=${userName}`}
+                  src={`https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(user.name)}`}
                   alt="User avatar"
                   className="h-7 w-7 rounded-full"
                 />
               </div>
               <button
                 onClick={handleLogout}
+                disabled={logoutPending}
                 className="text-sm text-muted-foreground hover:text-foreground transition-colors"
               >
                 Logout
               </button>
             </div>
-          ) : (
+          ) : !loading && (
             <div className="flex items-center gap-3">
               <Link
                 href="/auth/login"
@@ -151,6 +136,11 @@ export function Navbar() {
           />
         </button>
       </nav>
+      {logoutError && (
+        <p role="alert" className="px-6 pb-2 text-center text-sm text-destructive">
+          Sign-out failed. Try again.
+        </p>
+      )}
 
       {mobileOpen && (
         <div className="border-t border-border/50 bg-background/95 backdrop-blur-xl md:hidden">
@@ -170,17 +160,18 @@ export function Navbar() {
                 {link.label}
               </Link>
             ))}
-            {isAuthenticated ? (
+            {user ? (
               <div className="pt-4">
-                <div className="mb-3 text-sm text-muted-foreground">{userName}</div>
+                <div className="mb-3 text-sm text-muted-foreground">{user.name}</div>
                 <button
                   onClick={handleLogout}
+                  disabled={logoutPending}
                   className="w-full rounded-full border border-border px-4 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-secondary"
                 >
                   Logout
                 </button>
               </div>
-            ) : (
+            ) : !loading && (
               <div className="flex flex-col gap-3 pt-4">
                 <Link
                   href="/auth/login"

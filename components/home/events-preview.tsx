@@ -1,48 +1,15 @@
 import Link from "next/link"
 import Image from "next/image"
-
-interface Event {
-  id: string
-  title: string
-  description: string
-  club: {
-    id: string
-    name: string
-    avatar: string
-  }
-  date: string
-  time: string
-  venue: string
-  status: "UPCOMING" | "TODAY" | "PAST"
-  image: string
-  attendeeCount: number
-  interestedCount: number
-}
+import { eventService } from "@/server/events/event.service"
 
 export async function EventsPreview() {
-  // Use relative URL for server-side fetch
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
-  
-  let events: Event[] = []
-  
-  try {
-    const res = await fetch(`${baseUrl}/api/events`, {
-      cache: "no-store",
-    })
-
-    if (!res.ok) {
-      console.error("Failed to fetch events:", res.status, res.statusText)
-    } else {
-      const response = await res.json()
-      events = response.data || []
-      console.log("Events preview loaded with", events.length, "events")
-    }
-  } catch (error) {
-    console.error("Error fetching events:", error)
-  }
+  const events = await eventService.listEvents().catch((error: unknown) => {
+    console.error("Failed to load events preview:", error)
+    return []
+  })
 
   const upcomingEvents = events
-    .filter((e: Event) => e.status !== "PAST")
+    .filter((event) => event.status !== "PAST")
     .slice(0, 3)
 
   return (
@@ -75,7 +42,7 @@ export async function EventsPreview() {
 
       <div className="mt-12 divide-y divide-border/50">
         {upcomingEvents.length > 0 ? (
-          upcomingEvents.map((event: Event, i: number) => {
+          upcomingEvents.map((event, i) => {
             const dateObj = new Date(event.date)
             const formattedDate = dateObj.toLocaleDateString("en-US", {
               month: "short",

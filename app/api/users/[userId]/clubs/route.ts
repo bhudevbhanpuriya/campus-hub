@@ -1,30 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
 import connectMongo from "@/lib/mongodb";
+import { getSessionUserId, signInRequired } from "@/server/auth/session";
 import ClubMember from "@/server/models/clubMember.model";
 import Club from "@/server/models/club.model";
 
 type Params = {
-  params: {
+  params: Promise<{
     userId: string;
-  };
+  }>;
 };
 
-export async function GET(_req: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, { params }: Params) {
   try {
-    const { userId } = params;
-
-    if (!userId) {
-      return NextResponse.json(
-        { success: false, error: "User ID required" },
-        { status: 400 }
-      );
+    const userId = await getSessionUserId(req);
+    if (!userId) return signInRequired();
+    const { userId: requestedUserId } = await params;
+    if (requestedUserId !== userId) {
+      return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
 
     await connectMongo();
 
     // Find all club memberships for this user
     const memberships = await ClubMember.find({ userId })
-      .populate("clubId")
+      .populate({ path: "clubId", model: Club })
       .lean();
 
     // Transform the clubs data
@@ -47,7 +46,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 
     return NextResponse.json(
       { success: true, data: clubs },
-      { status: 200 }
+      { status: 200, headers: { "Cache-Control": "private, no-store" } }
     );
   } catch (error: any) {
     console.error("Error fetching user clubs:", error);

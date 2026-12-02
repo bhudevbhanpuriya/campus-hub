@@ -1,22 +1,23 @@
 import connectMongo from "@/lib/mongodb";
-import RSVP , {IRSVP , RSVPStatus} from "../models/rsvp.model";
-import Event from "../models/event.model";
+import type { ClientSession } from "mongoose";
+import RSVP, { type IRSVP } from "../models/rsvp.model";
 
 export const rsvpRepo = {
-    async createOrUpdateRSVP(data: IRSVP) {
+    async createOrUpdateRSVP(data: IRSVP, session: ClientSession) {
         await connectMongo();
+        const filter = { userId: data.userId, eventId: data.eventId };
 
         if (data.status === "NOT_GOING") {
-            await RSVP.deleteOne({ userId: data.userId, eventId: data.eventId });
-            return null;
+            const previous = await RSVP.findOneAndDelete(filter, { session });
+            return previous && previous.status !== "NOT_GOING" ? -1 : 0;
         }
 
-        const rsvp = await RSVP.findOneAndUpdate(
-            { userId: data.userId, eventId: data.eventId },
+        const previous = await RSVP.findOneAndUpdate(
+            filter,
             { $set: { status: data.status } },
-            { new: true, upsert: true }
+            { returnDocument: "before", upsert: true, runValidators: true, session }
         );
-        return rsvp;
+        return !previous || previous.status === "NOT_GOING" ? 1 : 0;
     },
 
     async findUserRSVP(userId : string , eventId : string){

@@ -3,12 +3,15 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useAuth } from "@/components/auth-provider"
+import { GoogleSignIn } from "@/components/google-sign-in"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 export default function RegisterPage() {
     const router = useRouter()
+    const { setUser } = useAuth()
     const [formData, setFormData] = useState({
         name: "",
         email: "",
@@ -53,14 +56,7 @@ export default function RegisterPage() {
                 throw new Error(data.message || "Registration failed")
             }
 
-            // Store user data in localStorage (temporary solution)
-            if (data.user) {
-                localStorage.setItem("userId", data.user._id || data.user.id)
-                localStorage.setItem("userName", data.user.name)
-                localStorage.setItem("userEmail", data.user.email)
-            }
-
-            // Redirect to dashboard
+            setUser(data.user)
             router.push("/me")
         } catch (err: any) {
             setError(err.message)
@@ -169,6 +165,7 @@ export default function RegisterPage() {
                             {loading ? "Creating account..." : "Create Account"}
                         </Button>
                     </form>
+                    <GoogleSignIn flow="register" />
 
                     <div className="mt-6 text-center text-sm">
                         <span className="text-muted-foreground">

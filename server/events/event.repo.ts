@@ -1,5 +1,9 @@
 import connectMongo from "@/lib/mongodb";
+import type { ClientSession } from "mongoose";
 import Event, { IEvent } from "../models/event.model";
+import Club from "../models/club.model";
+
+const clubDetails = { path: "clubId", select: "name logo", model: Club };
 
 // Helper function to transform event from database format to frontend format
 function transformEventForFrontend(event: any) {
@@ -24,7 +28,7 @@ function transformEventForFrontend(event: any) {
         venue: event.venue,
         status,
         club: {
-            id: event.clubId?._id?.toString() || event.clubId,
+            id: (event.clubId?._id ?? event.clubId)?.toString() ?? null,
             name: event.clubId?.name || "Unknown Club",
             avatar: event.clubId?.logo || `https://api.dicebear.com/9.x/initials/svg?seed=${event.clubId?.name || 'Club'}&backgroundColor=0891b2`,
         },
@@ -60,11 +64,16 @@ export const eventRepo = {
     async findById(eventId: string) {
         await connectMongo();
         const event = await Event.findById(eventId)
-            .populate('clubId', 'name logo')
+            .populate(clubDetails)
             .lean();
 
         if (!event) return null;
         return transformEventForFrontend(event);
+    },
+
+    async findForRsvp(eventId: string, session: ClientSession) {
+        await connectMongo();
+        return Event.findById(eventId).select("createdBy date").session(session).lean();
     },
 
     async listUpcomingEvents(clubId?: string) {
@@ -79,7 +88,7 @@ export const eventRepo = {
         }
 
         const events = await Event.find(query)
-            .populate('clubId', 'name logo')
+            .populate(clubDetails)
             .sort({ date: 1 })
             .lean();
 
@@ -98,28 +107,19 @@ export const eventRepo = {
         }
 
         const events = await Event.find(query)
-            .populate('clubId', 'name logo')
+            .populate(clubDetails)
             .sort({ date: 1 })
             .lean();
 
         return events.map(transformEventForFrontend);
     },
 
-    async incrementRsvpCount(eventId: string) {
+    async adjustRsvpCount(eventId: string, change: number, session: ClientSession) {
         await connectMongo();
-        return Event.findByIdAndUpdate(
-            eventId,
-            { $inc: { rsvpCount: 1 } },
-            { new: true }
-        )
-    },
-
-    async decrementRsvpCount(eventId: string) {
-        await connectMongo();
-        return Event.findByIdAndUpdate(
-            eventId,
-            { $inc: { rsvpCount: -1 } },
-            { new: true }
+        return Event.updateOne(
+            { _id: eventId },
+            { $inc: { rsvpCount: change } },
+            { session }
         );
     }
 }

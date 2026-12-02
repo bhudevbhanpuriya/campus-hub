@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionUserId, signInRequired } from "@/server/auth/session";
 import { commentService } from "./comment.service";
 
 export const commentController = {
@@ -7,9 +8,12 @@ export const commentController = {
     threadId: string 
   ) {
     try {
-      const { userId, content, parentCommentId } = await req.json();
+      const userId = await getSessionUserId(req);
+      if (!userId) return signInRequired();
+
+      const { content, parentCommentId } = await req.json();
       
-      if (!userId || !content) {
+      if (!content) {
         return NextResponse.json(
           { success: false, error: "Missing required fields" },
           { status: 400 }

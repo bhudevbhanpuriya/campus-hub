@@ -1,5 +1,6 @@
 import { authController } from "@/server/auth/auth.controller";
+import type { NextRequest } from "next/server";
 
-export async function POST(req:Request) {
-    return authController.register(req as any)
+export async function POST(req: NextRequest) {
+    return authController.register(req);
 }

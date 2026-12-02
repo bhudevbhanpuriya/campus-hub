@@ -1,25 +1,19 @@
 import mongoose from "mongoose";
 
-const MONGODB_URI  = process.env.MONGODB_URI;
-
-if(!MONGODB_URI){
-    throw new Error("MONGODB_URI not found");
-}
-
-//@ts-ignore
-let cached = global.mongoose || {
-    conn: null ,
-    promise : null
-}
+let connection: Promise<typeof mongoose> | undefined;
 
 async function connectMongo() {
-    if(cached.conn) return cached.conn;
+    if (!connection) {
+        const uri = process.env.MONGODB_URI;
+        if (!uri) throw new Error("MONGODB_URI not found");
 
-    if(!cached.promise) cached.promise = mongoose.connect(MONGODB_URI  || '');
+        connection = mongoose.connect(uri).catch((error: unknown) => {
+            connection = undefined;
+            throw error;
+        });
+    }
 
-    cached.conn = await cached!.promise
-
-    return cached!.conn;
+    return connection;
 }
 
 export default connectMongo;

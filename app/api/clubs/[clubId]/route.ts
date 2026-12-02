@@ -2,11 +2,12 @@ import { clubController } from "@/server/clubs/club.controller";
 import { NextRequest } from "next/server";
 
 type Params = {
-  params: {
+  params: Promise<{
     clubId: string;
-  };
+  }>;
 };
 
 export async function GET(_req: NextRequest, { params }: Params) {
-  return clubController.getClub(params.clubId);
+  const { clubId } = await params;
+  return clubController.getClub(clubId);
 }

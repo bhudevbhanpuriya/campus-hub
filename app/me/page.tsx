@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useAuth } from "@/components/auth-provider"
+import { GoogleSignIn } from "@/components/google-sign-in"
 import { EventCard } from "@/components/event-card"
 import { ClubCard } from "@/components/club-card"
 
@@ -34,47 +36,41 @@ interface Club {
 }
 
 export default function DashboardPage() {
-  const [events, setEvents] = useState<Event[]>([])
-  const [clubs, setClubs] = useState<Club[]>([])
-  const [loading, setLoading] = useState(true)
-  const [userId, setUserId] = useState<string | null>(null)
+  const [activity, setActivity] = useState<{ userId: string; events: Event[]; clubs: Club[] } | null>(null)
+  const { user, loading: sessionLoading } = useAuth()
+  const userId = user?.id
 
   useEffect(() => {
-    // Get user ID from localStorage
-    const storedUserId = localStorage.getItem("userId")
-    if (storedUserId) {
-      setUserId(storedUserId)
-      fetchUserData(storedUserId)
-    } else {
-      setLoading(false)
-    }
-  }, [])
+    if (!userId) return
 
-  async function fetchUserData(uid: string) {
-    try {
-      // Fetch user's events
-      const eventsRes = await fetch(`/api/users/${uid}/events`)
-      if (eventsRes.ok) {
-        const eventsData = await eventsRes.json()
-        setEvents(eventsData.data || [])
+    const controller = new AbortController()
+    const options = { signal: controller.signal }
+    async function fetchUserData(userId: string) {
+      try {
+        const [eventsRes, clubsRes] = await Promise.all([
+          fetch(`/api/users/${userId}/events`, options),
+          fetch(`/api/users/${userId}/clubs`, options),
+        ])
+        const [eventsData, clubsData] = await Promise.all([
+          eventsRes.ok ? eventsRes.json() : null,
+          clubsRes.ok ? clubsRes.json() : null,
+        ])
+        if (!controller.signal.aborted) {
+          setActivity({ userId, events: eventsData?.data ?? [], clubs: clubsData?.data ?? [] })
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error("Error fetching user data:", error)
+          setActivity({ userId, events: [], clubs: [] })
+        }
       }
-
-      // Fetch user's clubs
-      const clubsRes = await fetch(`/api/users/${uid}/clubs`)
-      if (clubsRes.ok) {
-        const clubsData = await clubsRes.json()
-        setClubs(clubsData.data || [])
-      }
-    } catch (error) {
-      console.error("Error fetching user data:", error)
-    } finally {
-      setLoading(false)
     }
-  }
 
-  const goingCount = events.filter((e) => e.rsvpStatus === "GOING").length
+    void fetchUserData(userId)
+    return () => controller.abort()
+  }, [userId])
 
-  if (loading) {
+  if (sessionLoading || (user && activity?.userId !== user.id)) {
     return (
       <div className="min-h-screen pt-24 pb-16">
         <div className="mx-auto max-w-7xl px-6">
@@ -89,7 +85,7 @@ export default function DashboardPage() {
     )
   }
 
-  if (!userId) {
+  if (!user) {
     return (
       <div className="min-h-screen pt-24 pb-16">
         <div className="mx-auto max-w-7xl px-6">
@@ -112,6 +108,9 @@ export default function DashboardPage() {
     )
   }
 
+  const { events, clubs } = activity ?? { events: [], clubs: [] }
+  const goingCount = events.filter((event) => event.rsvpStatus === "GOING").length
+
   return (
     <div className="min-h-screen pt-24 pb-16">
       <div className="mx-auto max-w-7xl px-6">
@@ -130,6 +129,8 @@ export default function DashboardPage() {
             </p>
           </div>
         </div>
+
+        <GoogleSignIn flow="link" linked={user.googleLinked} />
 
         <div className="mt-12 grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-border bg-card p-5">
