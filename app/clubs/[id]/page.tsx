@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { use, useState, useEffect, useCallback } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { EventCard } from "@/components/event-card"
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 
 type Tab = "events" | "about" | "discussions"
 type Props = {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
 interface Club {
@@ -34,7 +34,7 @@ const placeholderAISummary: AISummary = {
 }
 
 export default function ClubDetailPage({ params }: Props) {
-  const { id } = params
+  const { id } = use(params)
   const { user, loading: sessionLoading } = useAuth()
   const userId = user?.id
   const [club, setClub] = useState<Club | null>(null)

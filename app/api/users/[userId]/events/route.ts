@@ -3,11 +3,12 @@ import connectMongo from "@/lib/mongodb";
 import { getSessionUserId, signInRequired } from "@/server/auth/session";
 import RSVP from "@/server/models/rsvp.model";
 import Event from "@/server/models/event.model";
+import Club from "@/server/models/club.model";
 
 type Params = {
-  params: {
+  params: Promise<{
     userId: string;
-  };
+  }>;
 };
 
 // Helper function to transform event from database format to frontend format
@@ -55,7 +56,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   try {
     const userId = await getSessionUserId(req);
     if (!userId) return signInRequired();
-    if (params.userId !== userId) {
+    const { userId: requestedUserId } = await params;
+    if (requestedUserId !== userId) {
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
 
@@ -64,9 +66,11 @@ export async function GET(req: NextRequest, { params }: Params) {
     // Find all RSVPs for this user
     const rsvps = await RSVP.find({ userId }).populate({
       path: "eventId",
+      model: Event,
       populate: {
         path: "clubId",
         select: "name logo",
+        model: Club,
       },
     }).lean();
 

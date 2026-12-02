@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { use, useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { api } from "@/lib/api"
@@ -10,12 +10,12 @@ import { ThreadedComments } from "@/components/threaded-comments"
 import { AISummaryPanel } from "@/components/ai-summary"
 
 type Props = {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
 
 export default function EventDetailPage({ params }: Props) {
-  const { id } = params;
+  const { id } = use(params);
   const { user } = useAuth();
   const userId = user?.id;
   const [event, setEvent] = useState<any>(null);

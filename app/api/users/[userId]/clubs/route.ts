@@ -5,16 +5,17 @@ import ClubMember from "@/server/models/clubMember.model";
 import Club from "@/server/models/club.model";
 
 type Params = {
-  params: {
+  params: Promise<{
     userId: string;
-  };
+  }>;
 };
 
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const userId = await getSessionUserId(req);
     if (!userId) return signInRequired();
-    if (params.userId !== userId) {
+    const { userId: requestedUserId } = await params;
+    if (requestedUserId !== userId) {
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
 
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     // Find all club memberships for this user
     const memberships = await ClubMember.find({ userId })
-      .populate("clubId")
+      .populate({ path: "clubId", model: Club })
       .lean();
 
     // Transform the clubs data
