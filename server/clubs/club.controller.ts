@@ -1,19 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clubService } from "./club.service";
+import { getSessionUserId, signInRequired } from "@/server/auth/session";
 
 export const clubController = {
   async createClub(req: NextRequest) {
     try {
-      const body = await req.json();
-      const { userId, name, description, category, logo, coverImage } = body;
+      const userId = await getSessionUserId(req);
+      if (!userId) return signInRequired();
 
-      if (!userId) {
-        return NextResponse.json(
-          { error: "User ID is required" },
-          { status: 400 }
-        );
-      }
-
+      const { name, description, category, logo, coverImage } = await req.json();
       const club = await clubService.createClub(userId, {
         name,
         description,
@@ -76,15 +71,8 @@ export const clubController = {
     clubId: string
   ) {
     try {
-      const body = await req.json();
-      const { userId } = body;
-
-      if (!userId || !clubId) {
-        return NextResponse.json(
-          { error: "UserId and ClubId required" },
-          { status: 400 }
-        );
-      }
+      const userId = await getSessionUserId(req);
+      if (!userId) return signInRequired();
 
       const membership = await clubService.joinClub(userId, clubId);
 
@@ -105,15 +93,8 @@ export const clubController = {
     clubId: string
   ) {
     try {
-      const body = await req.json();
-      const { userId } = body;
-
-      if (!userId || !clubId) {
-        return NextResponse.json(
-          { error: "UserId and ClubId required" },
-          { status: 400 }
-        );
-      }
+      const userId = await getSessionUserId(req);
+      if (!userId) return signInRequired();
 
       const result = await clubService.leaveClub(userId, clubId);
 

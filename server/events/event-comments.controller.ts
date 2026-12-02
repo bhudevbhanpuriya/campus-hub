@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionUserId, signInRequired } from "@/server/auth/session";
 import { eventCommentsService } from "./event-comments.service";
 
 export const eventCommentsController = {
@@ -34,13 +35,15 @@ export const eventCommentsController = {
         );
       }
 
-      const body = await req.json();
-      const { userId, content, parentCommentId } = body;
+      const userId = await getSessionUserId(req);
+      if (!userId) return signInRequired();
+
+      const { content, parentCommentId } = await req.json();
       const trimmedContent = typeof content === "string" ? content.trim() : "";
 
-      if (!userId || !trimmedContent) {
+      if (!trimmedContent) {
         return NextResponse.json(
-          { success: false, error: "userId and content required" },
+          { success: false, error: "Content required" },
           { status: 400 }
         );
       }

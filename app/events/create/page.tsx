@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useAuth } from "@/components/auth-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -21,27 +22,17 @@ export default function CreateEventPage() {
     })
     const [error, setError] = useState("")
     const [loading, setLoading] = useState(false)
-    const [userId, setUserId] = useState<string | null>(null)
+    const { user, loading: sessionLoading } = useAuth()
 
     useEffect(() => {
-        // Get user ID from localStorage
-        const storedUserId = localStorage.getItem("userId")
-        if (!storedUserId) {
-            // Redirect to login if not authenticated
-            router.push("/auth/login")
-        } else {
-            setUserId(storedUserId)
-        }
-    }, [router])
+        if (!sessionLoading && !user) router.replace("/auth/login")
+    }, [router, sessionLoading, user])
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         setError("")
 
-        console.log("User ID:", userId)
-        console.log("Form Data:", formData)
-
-        if (!userId) {
+        if (!user) {
             setError("You must be logged in to create an event")
             return
         }
@@ -51,7 +42,6 @@ export default function CreateEventPage() {
         try {
             const payload = {
                 ...formData,
-                createdBy: userId,
                 date: new Date(formData.date).toISOString(),
                 // Only include image if provided
                 image: formData.image || undefined,
@@ -84,8 +74,8 @@ export default function CreateEventPage() {
         }
     }
 
-    if (!userId) {
-        return null // Don't render form until user is loaded
+    if (!user) {
+        return null
     }
 
     return (

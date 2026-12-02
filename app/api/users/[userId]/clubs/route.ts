@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import connectMongo from "@/lib/mongodb";
+import { getSessionUserId, signInRequired } from "@/server/auth/session";
 import ClubMember from "@/server/models/clubMember.model";
 import Club from "@/server/models/club.model";
 
@@ -9,15 +10,12 @@ type Params = {
   };
 };
 
-export async function GET(_req: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, { params }: Params) {
   try {
-    const { userId } = params;
-
-    if (!userId) {
-      return NextResponse.json(
-        { success: false, error: "User ID required" },
-        { status: 400 }
-      );
+    const userId = await getSessionUserId(req);
+    if (!userId) return signInRequired();
+    if (params.userId !== userId) {
+      return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
 
     await connectMongo();
@@ -47,7 +45,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 
     return NextResponse.json(
       { success: true, data: clubs },
-      { status: 200 }
+      { status: 200, headers: { "Cache-Control": "private, no-store" } }
     );
   } catch (error: any) {
     console.error("Error fetching user clubs:", error);

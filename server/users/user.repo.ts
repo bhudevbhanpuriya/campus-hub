@@ -14,7 +14,7 @@ export const userRepo = {
 
     async findById(id : string){
         await connectMongo();
-        return user.findOne({id}).lean();
+        return user.findById(id).lean();
     },
 
     async existsByEmail(email : string){

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useAuth } from "@/components/auth-provider"
 import { ClubCard } from "@/components/club-card"
 import { cn } from "@/lib/utils"
 
@@ -22,6 +23,8 @@ export default function ClubsPage() {
   const [clubs, setClubs] = useState<Club[]>([])
   const [loading, setLoading] = useState(true)
   const [userClubs, setUserClubs] = useState<string[]>([])
+  const { user } = useAuth()
+  const userId = user?.id
 
   useEffect(() => {
     async function fetchClubs() {
@@ -38,26 +41,33 @@ export default function ClubsPage() {
       }
     }
 
-    async function fetchUserClubs(uid: string) {
+    void fetchClubs()
+  }, [])
+
+  useEffect(() => {
+    if (!userId) {
+      setUserClubs([])
+      return
+    }
+
+    const controller = new AbortController()
+    async function fetchUserClubs() {
       try {
-        const res = await fetch(`/api/users/${uid}/clubs`)
+        const res = await fetch(`/api/users/${userId}/clubs`, { signal: controller.signal })
         if (res.ok) {
           const json = await res.json()
-          const clubs = json.data || []
-          setUserClubs(clubs.map((c: Club) => c.id))
+          if (!controller.signal.aborted) {
+            setUserClubs((json.data ?? []).map((club: Club) => club.id))
+          }
         }
       } catch (error) {
-        console.error("Failed to fetch user clubs:", error)
+        if (!controller.signal.aborted) console.error("Failed to fetch user clubs:", error)
       }
     }
 
-    fetchClubs()
-
-    const uid = typeof window !== "undefined" ? localStorage.getItem("userId") : null
-    if (uid) {
-      fetchUserClubs(uid)
-    }
-  }, [])
+    void fetchUserClubs()
+    return () => controller.abort()
+  }, [userId])
 
   const filteredClubs = clubs.filter((club) => {
     if (activeCategory === "All") return true

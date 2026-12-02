@@ -3,12 +3,14 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useAuth } from "@/components/auth-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 export default function LoginPage() {
     const router = useRouter()
+    const { setUser } = useAuth()
     const [formData, setFormData] = useState({
         email: "",
         password: "",
@@ -34,14 +36,7 @@ export default function LoginPage() {
                 throw new Error(data.message || "Login failed")
             }
 
-            // Store user data in localStorage (temporary solution)
-            if (data.user) {
-                localStorage.setItem("userId", data.user._id || data.user.id)
-                localStorage.setItem("userName", data.user.name)
-                localStorage.setItem("userEmail", data.user.email)
-            }
-
-            // Redirect to dashboard
+            setUser(data.user)
             router.push("/me")
         } catch (err: any) {
             setError(err.message)

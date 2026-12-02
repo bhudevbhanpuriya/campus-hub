@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { EventCard } from "@/components/event-card"
+import { useAuth } from "@/components/auth-provider"
 import { ThreadedComments } from "@/components/threaded-comments"
 import { AISummaryPanel } from "@/components/ai-summary"
 import type { Event as EventType } from "@/lib/types"
@@ -34,6 +35,8 @@ const placeholderAISummary: AISummary = {
 
 export default function ClubDetailPage({ params }: Props) {
   const { id } = params
+  const { user, loading: sessionLoading } = useAuth()
+  const userId = user?.id
   const [club, setClub] = useState<Club | null>(null)
   const [clubEvents, setClubEvents] = useState<EventType[]>([])
   const [userRsvps, setUserRsvps] = useState<Record<string, "GOING" | "INTERESTED" | "NOT_GOING">>({})
@@ -97,11 +100,11 @@ export default function ClubDetailPage({ params }: Props) {
     }
   }, [id])
 
-  const fetchUserRsvps = useCallback(async (uid: string, eventIds: string[]) => {
+  const fetchUserRsvps = useCallback(async (eventIds: string[]) => {
     if (eventIds.length === 0) return
     const results = await Promise.all(
       eventIds.map((eventId) =>
-        fetch(`/api/events/${eventId}/rsvp?userId=${uid}`).then((r) => r.json())
+        fetch(`/api/events/${eventId}/rsvp`).then((r) => r.json())
       )
     )
     const map: Record<string, "GOING" | "INTERESTED" | "NOT_GOING"> = {}
@@ -125,22 +128,23 @@ export default function ClubDetailPage({ params }: Props) {
   }, [club, fetchClubEvents, fetchClubComments])
 
   useEffect(() => {
-    const uid = typeof window !== "undefined" ? localStorage.getItem("userId") : null
-    if (uid && club) {
-      fetchUserMembership(uid)
+    if (userId && club) {
+      void fetchUserMembership(userId)
+    } else {
+      setIsMember(false)
     }
-  }, [club, fetchUserMembership])
+  }, [club, fetchUserMembership, userId])
 
   useEffect(() => {
-    const uid = typeof window !== "undefined" ? localStorage.getItem("userId") : null
-    if (uid && clubEvents.length > 0) {
-      fetchUserRsvps(uid, clubEvents.map((e) => e.id))
+    if (userId && clubEvents.length > 0) {
+      void fetchUserRsvps(clubEvents.map((event) => event.id))
+    } else {
+      setUserRsvps({})
     }
-  }, [clubEvents, fetchUserRsvps])
+  }, [clubEvents, fetchUserRsvps, userId])
 
   const handleJoinLeave = async () => {
-    const uid = typeof window !== "undefined" ? localStorage.getItem("userId") : null
-    if (!uid) {
+    if (!userId) {
       window.location.href = "/auth/login"
       return
     }
@@ -150,11 +154,7 @@ export default function ClubDetailPage({ params }: Props) {
       const endpoint = isMember
         ? `/api/clubs/${id}/leave`
         : `/api/clubs/${id}/join`
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: uid }),
-      })
+      const res = await fetch(endpoint, { method: "POST" })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "Failed to update membership")
       setIsMember(!isMember)
@@ -262,7 +262,7 @@ export default function ClubDetailPage({ params }: Props) {
               <button
                 type="button"
                 onClick={handleJoinLeave}
-                disabled={joinLoading}
+                disabled={sessionLoading || joinLoading}
                 className={cn(
                   "flex-shrink-0 rounded-full px-6 py-2.5 text-sm font-semibold transition-all",
                   isMember

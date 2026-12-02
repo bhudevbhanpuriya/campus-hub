@@ -46,3 +46,10 @@ export interface AISummary {
   topTopics: string[]
   keyInsights: string[]
 }
+
+export interface AuthUser {
+  id: string
+  email: string
+  name: string
+  role: "STUDENT" | "CLUB_ADMIN" | "ADMIN"
+}

@@ -1,20 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eventService } from "./event.service";
+import { getSessionUserId, signInRequired } from "@/server/auth/session";
 
 export const eventController = {
   // POST /api/events
   async createEvent(req: NextRequest) {
     try {
-      const body = await req.json();
-      const { title, description, date, venue, clubId, createdBy, image } = body;
+      const createdBy = await getSessionUserId(req);
+      if (!createdBy) return signInRequired();
+
+      const { title, description, date, venue, clubId, image } = await req.json();
 
       if (
         !title ||
         !description ||
         !date ||
         !venue ||
-        !clubId ||
-        !createdBy
+        !clubId
       ) {
         return NextResponse.json(
           { success: false, error: "Missing required fields" },
@@ -95,14 +97,13 @@ export const eventController = {
   // GET /api/events/:eventId/rsvp
   async getRsvpStatus(req: NextRequest, eventId: string) {
     try {
-      const { searchParams } = new URL(req.url);
-      const userId = searchParams.get("userId") || undefined;
+      const userId = (await getSessionUserId(req)) ?? undefined;
 
       const status = await eventService.getRsvpStatus(eventId, userId);
 
       return NextResponse.json(
         { success: true, data: { status } },
-        { status: 200 }
+        { status: 200, headers: { "Cache-Control": "private, no-store" } }
       );
     } catch (error: any) {
       return NextResponse.json(
@@ -118,10 +119,11 @@ export const eventController = {
     eventId: string
   ) {
     try {
-      const body = await req.json();
-      const { userId, status } = body;
+      const userId = await getSessionUserId(req);
+      if (!userId) return signInRequired();
 
-      if (!userId || !status) {
+      const { status } = await req.json();
+      if (!status) {
         return NextResponse.json(
           { success: false, error: "Missing required fields" },
           { status: 400 }
