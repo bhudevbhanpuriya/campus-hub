@@ -186,7 +186,8 @@ export default function CreateEventPage() {
                             disabled={loading}
                         />
 
-                        <div className="space-y-2">\n                            <Label htmlFor="clubId">Club ID *</Label>
+                        <div className="space-y-2">
+                            <Label htmlFor="clubId">Club ID *</Label>
                             <Input
                                 id="clubId"
                                 type="text"
@@ -199,7 +200,7 @@ export default function CreateEventPage() {
                                 disabled={loading}
                             />
                             <p className="text-xs text-muted-foreground">
-                                The ID of the club hosting this event
+                                Enter the ID of a club you administer.
                             </p>
                         </div>
 

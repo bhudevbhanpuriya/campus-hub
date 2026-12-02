@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eventService } from "./event.service";
 import { getSessionUserId, signInRequired } from "@/server/auth/session";
+import { clubService } from "@/server/clubs/club.service";
 
 export const eventController = {
   // POST /api/events
@@ -21,6 +22,13 @@ export const eventController = {
         return NextResponse.json(
           { success: false, error: "Missing required fields" },
           { status: 400 }
+        );
+      }
+
+      if (!(await clubService.isClubAdmin(createdBy, clubId))) {
+        return NextResponse.json(
+          { success: false, error: "Only club admins can create events for this club" },
+          { status: 403 }
         );
       }
 
