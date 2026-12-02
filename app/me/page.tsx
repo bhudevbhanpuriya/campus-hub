@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useAuth } from "@/components/auth-provider"
+import { GoogleSignIn } from "@/components/google-sign-in"
 import { EventCard } from "@/components/event-card"
 import { ClubCard } from "@/components/club-card"
 
@@ -128,6 +129,8 @@ export default function DashboardPage() {
             </p>
           </div>
         </div>
+
+        <GoogleSignIn flow="link" linked={user.googleLinked} />
 
         <div className="mt-12 grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-border bg-card p-5">

@@ -4,7 +4,8 @@ export type UserRole = "STUDENT" | "CLUB_ADMIN" | "ADMIN";
 
 export interface IUser {
   email: string;
-  passwordHash: string;
+  passwordHash?: string;
+  googleSubject?: string;
   name: string;
   role: UserRole;
   createdAt?: Date;
@@ -14,7 +15,13 @@ export interface IUser {
 const UserSchema = new Schema<IUser>(
   {
     email: { type: String, required: true, unique: true, lowercase: true },
-    passwordHash: { type: String, required: true },
+    passwordHash: {
+      type: String,
+      required(this: IUser) {
+        return !this.googleSubject;
+      },
+    },
+    googleSubject: { type: String, unique: true, sparse: true },
     name: { type: String, required: true },
     role: {
       type: String,

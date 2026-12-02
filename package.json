@@ -47,6 +47,7 @@
     "dotenv": "^17.2.4",
     "embla-carousel-react": "8.5.1",
     "geist": "^1.7.0",
+    "google-auth-library": "^10.9.1",
     "input-otp": "1.4.1",
     "lucide-react": "^0.544.0",
     "mongoose": "^9.1.6",

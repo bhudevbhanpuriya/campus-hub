@@ -17,6 +17,32 @@ export const userRepo = {
         return user.findById(id).lean();
     },
 
+    async findOrCreateGoogleUser(identity: { googleSubject: string; email: string; name: string }) {
+        await connectMongo();
+        await user.init();
+        const { googleSubject, email, name } = identity;
+        return user.findOneAndUpdate(
+            { googleSubject },
+            { $setOnInsert: { email, name, role: "STUDENT" } },
+            { upsert: true, returnDocument: "after" },
+        );
+    },
+
+    async findByGoogleSubject(googleSubject: string) {
+        await connectMongo();
+        return user.findOne({ googleSubject }).lean();
+    },
+
+    async linkGoogleUser(userId: string, email: string, googleSubject: string) {
+        await connectMongo();
+        await user.init();
+        return user.findOneAndUpdate(
+            { _id: userId, email, googleSubject: { $in: [null, googleSubject] } },
+            { $set: { googleSubject } },
+            { returnDocument: "after" },
+        );
+    },
+
     async existsByEmail(email : string){
         await connectMongo();
         return user.exists({email});

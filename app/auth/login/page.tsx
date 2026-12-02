@@ -4,6 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/components/auth-provider"
+import { GoogleSignIn } from "@/components/google-sign-in"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -112,6 +113,7 @@ export default function LoginPage() {
                             {loading ? "Signing in..." : "Sign In"}
                         </Button>
                     </form>
+                    <GoogleSignIn flow="login" />
 
                     <div className="mt-6 text-center text-sm">
                         <span className="text-muted-foreground">

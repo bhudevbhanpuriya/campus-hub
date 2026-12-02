@@ -9,6 +9,7 @@ export function toAuthUser(user: IUser & { _id: { toString(): string } }): AuthU
     email: user.email,
     name: user.name,
     role: user.role,
+    googleLinked: Boolean(user.googleSubject),
   };
 }
 

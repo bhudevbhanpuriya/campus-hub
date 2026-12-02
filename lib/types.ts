@@ -52,4 +52,5 @@ export interface AuthUser {
   email: string
   name: string
   role: "STUDENT" | "CLUB_ADMIN" | "ADMIN"
+  googleLinked: boolean
 }
